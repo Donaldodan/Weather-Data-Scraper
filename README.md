@@ -1,240 +1,39 @@
-# Weather Data Scraper 🌦️
+# Weather data collection with Python and Selenium
 
-## Overview
+This script collects temperature and weather conditions for Abuja, London, Berlin, Warsaw and Paris. It demonstrates browser automation around a changing web interface. The output is a list of city records printed to the terminal. The Azure/Kubernetes website deployment is a separate project.
 
-Weather Data Scraper is a Python-based web scraping project that retrieves current weather information for multiple cities from [AccuWeather](https://www.accuweather.com/).
+## How a run works
 
-The script uses **Selenium WebDriver** to automate browser interactions, navigate the AccuWeather website, search for specific cities, and extract their current temperature and weather conditions.
+The entry point is [accumweather.py](accumweather.py). It authenticates to Multilogin, connects Selenium to a local browser session, opens the weather site, handles the consent prompt if it appears and processes cities in sequence. For each city it waits for the search box, chooses a result and reads two fields. A per-city timeout returns `N/A` for both readings and allows the loop to continue. A normal run closes the browser.
 
-It also integrates with the **Multilogin API** to authenticate and launch a browser profile that Selenium uses to perform the scraping operations.
+| Input | Current behavior |
+| --- | --- |
+| City list and weather page | Configured as Python constants. The scraper selects the first matching search result. |
+| Browser session | Requires a running compatible Multilogin launcher, a permitted account and network access to the data source. |
+| Authentication and connection settings | The source contains placeholder values. It currently has no environment-variable configuration interface. Keep real account and proxy credentials out of tracked files. |
+| Output | City, temperature and condition printed to stdout. Records exist in memory during the run. There is no database, scheduled job, HTTP service or deployment manifest. |
 
-The current implementation retrieves weather information for the following cities:
+## Inspect the project locally
 
-- Abuja
-- London
-- Berlin
-- Warsaw
-- Paris
+Use Python 3.9+ with a fresh virtual environment. From the repository root:
 
-## Features
+~~~sh
+python -m venv .venv
+~~~
 
-- **Automated Browser Control:** Uses Selenium WebDriver to interact with the AccuWeather website.
-- **Multilogin Integration:** Authenticates with the Multilogin API and launches a browser profile for automated browsing.
-- **Multi-City Weather Scraping:** Retrieves weather information for multiple cities in a single execution.
-- **Dynamic Element Handling:** Uses Selenium explicit waits to handle dynamically loaded website elements.
-- **Cookie Consent Handling:** Attempts to accept the website's cookie consent notification.
-- **Error Handling:** Handles timeouts when searching for cities or retrieving weather information.
-- **Structured Results:** Stores the extracted information in a list of Python dictionaries.
+Activate with `.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in Bash. Then install the imports and check syntax:
 
-## Technologies Used
+~~~sh
+python -m pip install requests selenium
+python -m py_compile accumweather.py
+~~~
 
-| Technology | Purpose |
-|---|---|
-| Python | Main programming language |
-| Requests | Communicating with the Multilogin API |
-| Selenium | Browser automation and web scraping |
-| Hashlib | MD5 password hashing for API authentication |
-| Multilogin | Browser profile management |
-| AccuWeather | Source of weather information |
+The script calls `main()` at import time. For a live run in an authorized environment, the launcher must be running and its account and connection settings must be available to a private, untracked working copy. The entry command is `python accumweather.py`. The current version does not read secrets from the shell. A successful live data collection was not independently reproduced for this case study.
 
-## Project Structure
+## Troubleshooting and improvements
 
-```text
-weather-data-scraper/
-│
-├── main.py           # Main scraping script
-├── requirements.txt  # Python dependencies
-└── README.md         # Project documentation
-```
+If one city yields `N/A`, inspect whether the expected result and temperature elements still exist on the page. Absolute XPath selectors depend on page layout. An authentication or launcher error is different. Some failure paths still access success-only response fields, which can hide the first error. Record the status and operation when investigating, and keep response bodies out of shared logs.
 
-## Prerequisites
+The principal lesson is that partial data and a failed run need distinct outcomes. The next steps are to inject credentials at runtime, fail early on non-success HTTP responses, place browser cleanup in a finalization block and test extraction against a local fixture. Record per-city outcomes before adding a scheduler or cloud deployment.
 
-Before running the project, ensure you have:
-
-1. Python 3.9 or later installed.
-2. An active Multilogin account.
-3. Multilogin installed and running locally.
-4. Access to the Multilogin API and local launcher.
-5. An internet connection.
-6. A compatible Selenium and Multilogin browser configuration.
-
-## Installation
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/your-username/weather-data-scraper.git
-```
-
-Navigate into the project directory:
-
-```bash
-cd weather-data-scraper
-```
-
-### 2. Create a virtual environment (Optional)
-
-```bash
-python -m venv venv
-```
-
-Activate it:
-
-**Windows:**
-```bash
-venv\Scripts\activate
-```
-
-**Linux/macOS:**
-```bash
-source venv/bin/activate
-```
-
-### 3. Install dependencies
-
-Install the required Python packages:
-
-```bash
-pip install requests selenium
-```
-
-Alternatively, create a `requirements.txt` file containing:
-
-```text
-requests
-selenium
-```
-
-Then install the dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-## Configuration
-
-Before running the script, update the configuration variables in `main.py`.
-
-### Multilogin Credentials
-
-Replace the placeholder credentials with your Multilogin account details:
-
-```python
-USERNAME = "your-multilogin-email"
-PASSWORD = "your-multilogin-password"
-```
-
-**Important:** Avoid hardcoding actual credentials in production code. Consider using environment variables to protect sensitive information.
-
-### Proxy Configuration
-
-Update the proxy settings in the `start_profile()` function:
-
-```python
-"proxy": {
-    "host": "your-proxy-host",
-    "type": "http",
-    "port": 8081,
-    "username": "your-proxy-username",
-    "password": "your-proxy-password"
-}
-```
-
-Replace the placeholder values with your proxy provider's configuration.
-
-### Cities to Scrape
-
-You can customize the list of cities by modifying:
-
-```python
-cities = ["Abuja", "London", "Berlin", "Warsaw", "Paris"]
-```
-
-For example:
-
-```python
-cities = ["New York", "Tokyo", "Madrid", "Lagos"]
-```
-
-## How It Works
-
-The scraper follows these steps:
-
-1. **Authentication:** The `signin()` function sends a POST request to the Multilogin API using the account credentials. The password is hashed using MD5 before authentication.
-2. **Profile Initialization:** The `start_profile()` function sends a request to the Multilogin launcher API to create and launch a browser profile.
-3. **Browser Connection:** Selenium connects to the running browser through the local WebDriver endpoint.
-4. **Website Navigation:** The browser navigates to the AccuWeather website.
-5. **Cookie Consent:** The script attempts to accept the cookie consent notification if it appears.
-6. **City Search:** The `check_weather()` function searches for each city in the configured list.
-7. **Data Extraction:** Selenium locates the temperature and weather condition elements and extracts their text.
-8. **Result Collection:** The extracted information is stored in dictionaries and appended to a list.
-9. **Output:** The script prints the weather information for each city in the terminal.
-10. **Cleanup:** The Selenium browser session is closed using `driver.quit()`.
-
-## Running the Script
-
-Once configuration and installation are complete, execute:
-
-```bash
-python main.py
-```
-
-The script will authenticate with Multilogin, launch a browser profile, visit AccuWeather, and retrieve weather information for each configured city.
-
-## Expected Output
-
-The output will look similar to the following (actual values depend on current weather conditions):
-
-```text
-Profile started.
-
-Cookies accepted.
-
-City: Abuja, Temperature: 28°, Condition: Partly sunny
-City: London, Temperature: 12°, Condition: Cloudy
-City: Berlin, Temperature: 9°, Condition: Rain
-City: Warsaw, Temperature: 8°, Condition: Mostly cloudy
-City: Paris, Temperature: 14°, Condition: Sunny
-```
-
-*Note: The temperatures and weather conditions above are illustrative examples, not live weather data.*
-
-## Error Handling
-
-The script includes basic error handling for common scraping issues:
-
-- **Authentication Errors:** Displays an error message if the Multilogin authentication request fails.
-- **Profile Launch Errors:** Displays an error message if the browser profile cannot be started.
-- **Timeout Errors:** Returns `N/A` for temperature and weather condition if the expected elements are not found within the specified waiting period.
-- **Cookie Consent Timeout:** Continues execution if the cookie consent notification does not appear.
-
-## Limitations
-
-- The scraper depends on AccuWeather's website structure and XPath selectors. Changes to the website may require updating the selectors.
-- Weather information is retrieved through website scraping rather than an official weather API.
-- The script currently retrieves only temperature and general weather conditions.
-- The scraper processes cities sequentially.
-- The current implementation does not save results to a database or export them to CSV or JSON.
-- Successful execution depends on valid Multilogin credentials, browser configuration, and proxy settings.
-
-## Future Improvements
-
-Potential improvements include:
-
-- Exporting weather results to CSV or JSON.
-- Adding humidity, wind speed, and other weather metrics.
-- Supporting command-line arguments for selecting cities.
-- Improving error handling and logging.
-- Using environment variables for sensitive credentials.
-- Adding automatic browser cleanup when unexpected errors occur.
-- Implementing parallel scraping to improve performance.
-
-## Disclaimer
-
-This project is intended for educational purposes and web automation practice. Please respect AccuWeather's terms of service, robots.txt guidance, and applicable website access policies when using the scraper.
-
-## Author
-
-**Your Name**
-
-GitHub: [Donaldodan](https://github.com/donaldodan)
+Contributions should include a sanitized fixture and the expected record for any parsing change. The repository currently carries no project license.
